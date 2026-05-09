@@ -1,0 +1,1004 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D TRANSFORMATION | Computer Graphics</title>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=DM+Sans:wght@400;500;700&display=swap"
+        rel="stylesheet">
+    <style>
+        :root {
+            --cyan: #00F5FF;
+            --magenta: #FF2D6B;
+            --bg: #080808;
+            --card: #0F0F0F;
+            --text: #E0E0E0;
+            --font-mono: 'Space Mono', monospace;
+            --font-body: 'DM Sans', sans-serif;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg);
+            color: var(--text);
+            font-family: var(--font-body);
+            overflow-x: hidden;
+            line-height: 1.6;
+        }
+
+        /* SVG Grain Overlay */
+        .grain {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            pointer-events: none;
+            z-index: 9999;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.7' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)' opacity='0.04'/%3E%3C/svg%3E");
+        }
+
+        h1,
+        h2,
+        h3,
+        .mono-label,
+        .matrix-cell,
+        .btn,
+        .readout {
+            font-family: var(--font-mono);
+        }
+
+        /* TYPOGRAPHY */
+        .glitch {
+            font-size: 5vw;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            color: #fff;
+            position: relative;
+            text-shadow: 0 0 20px rgba(0, 245, 255, 0.4);
+            margin-bottom: 1rem;
+        }
+
+        .subtitle {
+            font-size: 1.2rem;
+            color: var(--cyan);
+            letter-spacing: 0.2em;
+            text-transform: uppercase;
+            margin-bottom: 2rem;
+            font-family: var(--font-mono);
+        }
+
+        .tagline {
+            font-size: 1.5rem;
+            font-weight: 500;
+            color: #aaa;
+            letter-spacing: 0.05em;
+        }
+
+        .mono-label {
+            color: var(--cyan);
+            font-size: 0.9rem;
+            letter-spacing: 0.15em;
+            text-transform: uppercase;
+            margin-bottom: 1.5rem;
+            display: inline-block;
+            border-bottom: 1px solid var(--cyan);
+            padding-bottom: 0.5rem;
+        }
+
+        p {
+            font-size: 1.1rem;
+            margin-bottom: 1.5rem;
+            color: #bbb;
+            max-width: 600px;
+        }
+
+        /* LAYOUT */
+        section {
+            position: relative;
+            z-index: 10;
+        }
+
+        .full-screen {
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+        }
+
+        #canvas-hero {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+        }
+
+        .scroll-indicator {
+            position: absolute;
+            bottom: 40px;
+            font-family: var(--font-mono);
+            color: var(--cyan);
+            font-size: 2rem;
+            animation: bounce 2s infinite;
+        }
+
+        @keyframes bounce {
+
+            0%,
+            20%,
+            50%,
+            80%,
+            100% {
+                transform: translateY(0);
+            }
+
+            40% {
+                transform: translateY(-15px);
+            }
+
+            60% {
+                transform: translateY(-7px);
+            }
+        }
+
+        #about {
+            padding: 10rem 10%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 4rem;
+            flex-wrap: wrap;
+        }
+
+        .large-number {
+            font-size: 15rem;
+            font-family: var(--font-mono);
+            color: transparent;
+            -webkit-text-stroke: 1px rgba(255, 255, 255, 0.1);
+            line-height: 1;
+        }
+
+        .stats {
+            display: flex;
+            gap: 1rem;
+            margin-top: 2rem;
+            flex-wrap: wrap;
+        }
+
+        .pill {
+            padding: 0.5rem 1rem;
+            border: 1px solid var(--cyan);
+            border-radius: 50px;
+            font-family: var(--font-mono);
+            font-size: 0.8rem;
+            color: var(--cyan);
+            text-shadow: 0 0 5px rgba(0, 245, 255, 0.5);
+            box-shadow: inset 0 0 10px rgba(0, 245, 255, 0.1);
+        }
+
+        .interactive-section {
+            display: flex;
+            min-height: 90vh;
+            align-items: center;
+            justify-content: space-between;
+            padding: 5rem 10%;
+            flex-wrap: wrap;
+            gap: 2rem;
+        }
+
+        .interactive-section.reverse {
+            flex-direction: row-reverse;
+        }
+
+        .canvas-container {
+            width: 45%;
+            height: 50vh;
+            min-height: 400px;
+            position: relative;
+            background: radial-gradient(circle at center, #151515 0%, #080808 70%);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            overflow: hidden;
+        }
+
+        .ui-panel {
+            width: 45%;
+            min-width: 300px;
+        }
+
+        .canvas-container.interactive {
+            cursor: grab;
+        }
+
+        .canvas-container.interactive:active {
+            cursor: grabbing;
+        }
+
+        /* MATRIX STYLES */
+        .matrix-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 0.8rem;
+            background: rgba(15, 15, 15, 0.8);
+            padding: 1.5rem;
+            border-radius: 8px;
+            width: fit-content;
+            margin-top: 1.5rem;
+            backdrop-filter: blur(5px);
+            position: relative;
+        }
+
+        .matrix-grid::before {
+            content: '[';
+            position: absolute;
+            left: -15px;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 6rem;
+            font-weight: 100;
+            color: rgba(255, 255, 255, 0.15);
+            font-family: var(--font-body);
+        }
+
+        .matrix-grid::after {
+            content: ']';
+            position: absolute;
+            right: -15px;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 6rem;
+            font-weight: 100;
+            color: rgba(255, 255, 255, 0.15);
+            font-family: var(--font-body);
+        }
+
+        .matrix-cell {
+            font-size: 1.1rem;
+            text-align: right;
+            width: 3.5rem;
+        }
+
+        .formula-block {
+            font-family: 'Times New Roman', Times, serif;
+            font-style: italic;
+            font-size: 1.4rem;
+            color: #ddd;
+            margin: 1.5rem 0;
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            background: rgba(255, 255, 255, 0.02);
+            padding: 1rem 1.5rem;
+            border-left: 2px solid var(--magenta);
+        }
+
+        .matrix-inline {
+            font-family: var(--font-mono);
+            font-style: normal;
+            font-size: 1rem;
+            line-height: 1.3;
+            color: var(--magenta);
+            white-space: pre;
+        }
+
+        /* Specific section themes */
+        #rotation .mono-label {
+            color: var(--magenta);
+            border-color: var(--magenta);
+        }
+
+        #rotation .matrix-grid {
+            border: 1px solid var(--magenta);
+            box-shadow: 0 0 20px rgba(255, 45, 107, 0.15), inset 0 0 10px rgba(255, 45, 107, 0.1);
+        }
+
+        #rotation .matrix-cell,
+        #rotation .readout {
+            color: var(--magenta);
+            text-shadow: 0 0 5px rgba(255, 45, 107, 0.5);
+        }
+
+        #translation .mono-label {
+            color: var(--cyan);
+            border-color: var(--cyan);
+        }
+
+        #translation .matrix-grid {
+            border: 1px solid var(--cyan);
+            box-shadow: 0 0 20px rgba(0, 245, 255, 0.15), inset 0 0 10px rgba(0, 245, 255, 0.1);
+        }
+
+        #translation .matrix-cell,
+        #translation .readout {
+            color: var(--cyan);
+            text-shadow: 0 0 5px rgba(0, 245, 255, 0.5);
+        }
+
+        #scaling .mono-label {
+            color: #fff;
+            border-color: #fff;
+        }
+
+        #scaling .matrix-grid {
+            border: 1px solid #fff;
+            box-shadow: 0 0 20px rgba(255, 255, 255, 0.15), inset 0 0 10px rgba(255, 255, 255, 0.1);
+        }
+
+        #scaling .matrix-cell,
+        #scaling .readout {
+            color: #fff;
+            text-shadow: 0 0 5px rgba(255, 255, 255, 0.5);
+        }
+
+        .readout {
+            font-size: 1.2rem;
+            margin-bottom: 1.5rem;
+            letter-spacing: 0.1em;
+        }
+
+        /* CONTROLS */
+        .d-pad {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 0.5rem;
+            margin: 1.5rem 0;
+        }
+
+        .d-pad .row {
+            display: flex;
+            gap: 0.5rem;
+        }
+
+        .btn {
+            background: var(--card);
+            border: 1px solid var(--cyan);
+            color: var(--cyan);
+            padding: 0.6rem 1.2rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-weight: bold;
+            border-radius: 4px;
+            text-transform: uppercase;
+        }
+
+        .btn:hover {
+            background: var(--cyan);
+            color: #000;
+            box-shadow: 0 0 15px var(--cyan);
+        }
+
+        .sliders {
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+            width: 100%;
+            max-width: 400px;
+        }
+
+        .sliders label {
+            display: flex;
+            align-items: center;
+            font-family: var(--font-mono);
+            color: #fff;
+        }
+
+        .sliders span {
+            width: 50px;
+            text-align: right;
+            display: inline-block;
+        }
+
+        input[type=range] {
+            -webkit-appearance: none;
+            appearance: none;
+            flex-grow: 1;
+            margin: 0 1rem;
+            background: transparent;
+        }
+
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 18px;
+            width: 18px;
+            border-radius: 50%;
+            background: #fff;
+            cursor: pointer;
+            margin-top: -7px;
+            box-shadow: 0 0 15px #fff;
+        }
+
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            cursor: pointer;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 2px;
+        }
+
+        /* STACK & APPS */
+        .grid-section {
+            padding: 8rem 10%;
+        }
+
+        .cards-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 2rem;
+            margin-top: 3rem;
+        }
+
+        .card {
+            background: var(--card);
+            padding: 2.5rem;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            transition: all 0.4s ease;
+            position: relative;
+        }
+
+        .card h3 {
+            margin-top: 0;
+            margin-bottom: 1rem;
+            font-size: 1.5rem;
+            letter-spacing: 0.05em;
+        }
+
+        .card.neon-border:hover {
+            border-color: var(--cyan);
+            box-shadow: 0 0 25px rgba(0, 245, 255, 0.15);
+            transform: translateY(-5px);
+        }
+
+        .card.neon-border h3 {
+            color: var(--cyan);
+        }
+
+        .card.neon-border-alt {
+            text-align: center;
+            font-family: var(--font-mono);
+            font-size: 1.2rem;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 150px;
+        }
+
+        .card.neon-border-alt:hover {
+            border-color: var(--magenta);
+            box-shadow: 0 0 25px rgba(255, 45, 107, 0.15);
+            color: var(--magenta);
+            transform: translateY(-5px);
+        }
+
+        .divider {
+            display: flex;
+            align-items: center;
+            width: 80%;
+            margin: 0 auto;
+            opacity: 0.3;
+        }
+
+        .divider .line {
+            flex-grow: 1;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, #fff, transparent);
+        }
+
+        .divider .dot {
+            width: 8px;
+            height: 8px;
+            border: 1px solid #fff;
+            transform: rotate(45deg);
+            margin: 0 1rem;
+        }
+
+        /* FOOTER */
+        footer {
+            padding: 8rem 10% 4rem;
+            text-align: center;
+            border-top: 1px solid rgba(255, 255, 255, 0.05);
+            position: relative;
+            background: radial-gradient(circle at bottom, #111 0%, #080808 60%);
+        }
+
+        blockquote {
+            font-size: 2rem;
+            font-family: var(--font-body);
+            font-weight: 500;
+            color: #fff;
+            max-width: 800px;
+            margin: 0 auto 3rem;
+            line-height: 1.4;
+        }
+
+        .credit {
+            font-family: var(--font-mono);
+            color: var(--cyan);
+            font-size: 0.9rem;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+        }
+
+        /* ANIMATIONS */
+        .reveal {
+            opacity: 0;
+            transform: translateY(50px);
+            transition: opacity 1s cubic-bezier(0.16, 1, 0.3, 1), transform 1s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .reveal.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        @media (max-width: 900px) {
+
+            .interactive-section,
+            .interactive-section.reverse {
+                flex-direction: column;
+                padding: 4rem 5%;
+            }
+
+            .canvas-container,
+            .ui-panel {
+                width: 100%;
+                margin-bottom: 2rem;
+            }
+
+            .canvas-container {
+                height: 40vh;
+            }
+
+            .glitch {
+                font-size: 8vw;
+            }
+
+            #about {
+                padding: 5rem 5%;
+            }
+
+            .large-number {
+                font-size: 8rem;
+            }
+
+            .formula-block {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="grain"></div>
+
+    <section id="hero" class="full-screen reveal">
+        <div id="canvas-hero" class="canvas-container"></div>
+        <div class="hero-content">
+            <h1 class="glitch" data-text="3D TRANSFORMATION">3D TRANSFORMATION</h1>
+            <p class="subtitle">Computer Graphics & Animation </p>
+            <p class="tagline">WHERE MATHEMATICS BECOMES MOTION</p>
+            <p class="credit">Developed by Yuvraj singh · RA2411003010456 · H1</p>
+        </div>
+        <div class="scroll-indicator">↓</div>
+    </section>
+
+    <div class="divider">
+        <div class="line"></div>
+        <div class="dot"></div>
+        <div class="line"></div>
+    </div>
+
+    <section id="about" class="reveal">
+        <div class="large-number">01</div>
+        <div class="about-text">
+            <h2 class="mono-label">TRANSFORMATION 01 — INTRODUCTION</h2>
+            <p>Transformation matrices are the fundamental mathematical tools used to manipulate 3D coordinates. By
+                multiplying a position vector by a 4x4 matrix, we can translate, rotate, and scale objects effortlessly
+                in 3D space.</p>
+            <div class="stats">
+                <span class="pill">3 Transform Types</span>
+                <span class="pill">60 FPS</span>
+                <span class="pill">Real-Time WebGL</span>
+            </div>
+        </div>
+    </section>
+
+    <div class="divider">
+        <div class="line"></div>
+        <div class="dot"></div>
+        <div class="line"></div>
+    </div>
+
+    <section id="rotation" class="interactive-section reveal">
+        <div class="ui-panel">
+            <h2 class="mono-label">TRANSFORMATION 02 — ROTATION</h2>
+            <p>Rotation around the X (Pitch), Y (Yaw), and Z (Roll) axes. Matrix multiplication applies trigonometric
+                functions to map existing coordinates to new angular positions.</p>
+
+            <div class="readout">
+                X: <span id="rot-x">0.0</span>° &nbsp;
+                Y: <span id="rot-y">0.0</span>° &nbsp;
+                Z: <span id="rot-z">0.0</span>°
+            </div>
+
+            <div class="formula-block">
+                <span>R<sub>z</sub>(θ) = </span>
+                <div class="matrix-inline">[ cos θ -sin θ 0 0 ]
+                    [ sin θ cos θ 0 0 ]
+                    [ 0 0 1 0 ]
+                    [ 0 0 0 1 ]</div>
+            </div>
+
+            <p style="font-size: 0.9rem; color: #666; font-family: var(--font-mono); letter-spacing: 0.1em;">[DRAG MESH
+                TO ROTATE]</p>
+
+            <div class="math-display">
+                <div class="matrix-grid" id="rot-matrix">
+                    <!-- Matrix cells injected via JS -->
+                </div>
+            </div>
+        </div>
+        <div id="canvas-rotation" class="canvas-container interactive"></div>
+    </section>
+
+    <div class="divider">
+        <div class="line"></div>
+        <div class="dot"></div>
+        <div class="line"></div>
+    </div>
+
+    <section id="translation" class="interactive-section reverse reveal">
+        <div id="canvas-translation" class="canvas-container interactive"></div>
+        <div class="ui-panel">
+            <h2 class="mono-label">TRANSFORMATION 03 — TRANSLATION</h2>
+            <p>Translation shifts an object's position in 3D space using a displacement vector. It alters the 4th column
+                of the homogeneous transformation matrix (tx, ty, tz).</p>
+
+            <div class="readout" id="tra-readout">TX: 0.00 | TY: 0.00 | TZ: 0.00</div>
+
+            <div class="d-pad">
+                <div class="row">
+                    <button class="btn" onclick="translateObj('y', 1)">↑ TY</button>
+                </div>
+                <div class="row">
+                    <button class="btn" onclick="translateObj('x', -1)">← TX</button>
+                    <button class="btn" onclick="translateObj('y', -1)">↓ TY</button>
+                    <button class="btn" onclick="translateObj('x', 1)">→ TX</button>
+                </div>
+                <div class="row">
+                    <button class="btn" onclick="translateObj('z', 1)">+ TZ</button>
+                    <button class="btn" onclick="translateObj('z', -1)">- TZ</button>
+                </div>
+            </div>
+
+            <div class="math-display">
+                <div class="matrix-grid" id="tra-matrix"></div>
+            </div>
+        </div>
+    </section>
+
+    <div class="divider">
+        <div class="line"></div>
+        <div class="dot"></div>
+        <div class="line"></div>
+    </div>
+
+    <section id="scaling" class="interactive-section reveal">
+        <div class="ui-panel">
+            <h2 class="mono-label">TRANSFORMATION 04 — SCALING</h2>
+            <p>Scaling alters the size of an object. Uniform scaling applies the same multiplier to all axes, while
+                non-uniform scaling distorts the object. Values lie on the matrix diagonal.</p>
+
+            <div class="sliders">
+                <label>SX: <input type="range" id="scale-x" min="0.5" max="2.5" step="0.1" value="1.0"> <span
+                        id="sx-val">1.0</span></label>
+                <label>SY: <input type="range" id="scale-y" min="0.5" max="2.5" step="0.1" value="1.0"> <span
+                        id="sy-val">1.0</span></label>
+                <label>SZ: <input type="range" id="scale-z" min="0.5" max="2.5" step="0.1" value="1.0"> <span
+                        id="sz-val">1.0</span></label>
+            </div>
+
+            <div class="math-display">
+                <div class="matrix-grid" id="sca-matrix"></div>
+            </div>
+        </div>
+        <div id="canvas-scaling" class="canvas-container interactive"></div>
+    </section>
+
+    <div class="divider">
+        <div class="line"></div>
+        <div class="dot"></div>
+        <div class="line"></div>
+    </div>
+
+    <section id="stack" class="grid-section reveal">
+        <h2 class="mono-label">PIPELINE 05 — TECHNOLOGY STACK</h2>
+        <div class="cards-grid">
+            <div class="card neon-border">
+                <h3>Three.js</h3>
+                <p>A powerful high-level JavaScript 3D library that abstracts WebGL complexities, enabling rapid scene,
+                    camera, and mesh setup.</p>
+            </div>
+            <div class="card neon-border">
+                <h3>WebGL</h3>
+                <p>A low-level API based on OpenGL ES, providing hardware-accelerated 3D rendering directly within the
+                    browser canvas.</p>
+            </div>
+            <div class="card neon-border">
+                <h3>Matrix Math</h3>
+                <p>Utilizing 4x4 homogeneous coordinates to enable complex affine transformations and camera projections
+                    seamlessly.</p>
+            </div>
+        </div>
+    </section>
+
+    <section id="applications" class="grid-section reveal">
+        <h2 class="mono-label">CONTEXT 06 — APPLICATIONS</h2>
+        <div class="cards-grid">
+            <div class="card neon-border-alt">VIDEO GAMES</div>
+            <div class="card neon-border-alt">VR / AR</div>
+            <div class="card neon-border-alt">FILM / CGI</div>
+            <div class="card neon-border-alt">SIMULATION</div>
+            <div class="card neon-border-alt">WEB 3D</div>
+        </div>
+    </section>
+
+    <footer id="conclusion" class="reveal">
+        <blockquote>"3D transformation matrices are the mathematical backbone of all modern graphics pipelines."
+        </blockquote>
+        <p class="credit">Developed by Yuvraj singh · RA2411003010456 · H1</p>
+    </footer>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+        // --- Intersection Observer for Scroll Reveals ---
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add('visible');
+                }
+            });
+        }, { threshold: 0.15 });
+
+        document.querySelectorAll('.reveal').forEach(el => {
+            observer.observe(el);
+        });
+
+        // --- Matrix Formatting Helper ---
+        // Three.js matrices are column-major. We format them row-major for display.
+        const formatMatrix = (elements, containerId) => {
+            const container = document.getElementById(containerId);
+            if (!container) return;
+            container.innerHTML = '';
+            for (let row = 0; row < 4; row++) {
+                for (let col = 0; col < 4; col++) {
+                    const index = col * 4 + row;
+                    let val = elements[index];
+                    // Prevent -0.00
+                    if (Math.abs(val) < 0.001) val = 0;
+
+                    const div = document.createElement('div');
+                    div.className = 'matrix-cell';
+                    div.innerText = val.toFixed(2);
+                    container.appendChild(div);
+                }
+            }
+        };
+
+        // --- Shared Three.js Setup ---
+        const initScene = (containerId, colorHex) => {
+            const container = document.getElementById(containerId);
+            const scene = new THREE.Scene();
+
+            // Camera
+            const camera = new THREE.PerspectiveCamera(50, container.clientWidth / container.clientHeight, 0.1, 1000);
+            camera.position.z = 6;
+
+            // Renderer
+            const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            container.appendChild(renderer.domElement);
+
+            // Lights
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.2);
+            scene.add(ambientLight);
+
+            const dirLight = new THREE.DirectionalLight(0x00F5FF, 1.5);
+            dirLight.position.set(5, 5, 5);
+            scene.add(dirLight);
+
+            const dirLight2 = new THREE.DirectionalLight(0xFF2D6B, 1.5);
+            dirLight2.position.set(-5, -5, 5);
+            scene.add(dirLight2);
+
+            return { scene, camera, renderer, container };
+        };
+
+        // --- 1. HERO SECTION ---
+        const hero = initScene('canvas-hero');
+        const heroGeo = new THREE.IcosahedronGeometry(2.8, 1);
+        const heroMat = new THREE.MeshStandardMaterial({
+            color: 0x000000,
+            wireframe: true,
+            emissive: 0x00F5FF,
+            emissiveIntensity: 0.2
+        });
+        const heroMesh = new THREE.Mesh(heroGeo, heroMat);
+        hero.scene.add(heroMesh);
+
+        // --- 2. ROTATION SECTION ---
+        const rot = initScene('canvas-rotation');
+        const rotGeo = new THREE.IcosahedronGeometry(2, 0);
+        const rotMat = new THREE.MeshStandardMaterial({
+            color: 0x111111,
+            wireframe: true,
+            emissive: 0xFF2D6B,
+            emissiveIntensity: 0.8
+        });
+        const rotMesh = new THREE.Mesh(rotGeo, rotMat);
+        rot.scene.add(rotMesh);
+
+        const updateRotMatrix = () => {
+            rotMesh.updateMatrix();
+            formatMatrix(rotMesh.matrix.elements, 'rot-matrix');
+
+            const toDeg = (rad) => {
+                let deg = (rad * 180 / Math.PI) % 360;
+                if (deg < 0) deg += 360;
+                return deg.toFixed(1);
+            };
+
+            document.getElementById('rot-x').innerText = toDeg(rotMesh.rotation.x);
+            document.getElementById('rot-y').innerText = toDeg(rotMesh.rotation.y);
+            document.getElementById('rot-z').innerText = toDeg(rotMesh.rotation.z);
+        };
+        updateRotMatrix();
+
+        // Drag interactions for rotation
+        let isDragging = false;
+        let prevMousePos = { x: 0, y: 0 };
+
+        const startDrag = (x, y) => { isDragging = true; prevMousePos = { x, y }; };
+        const endDrag = () => { isDragging = false; };
+        const doDrag = (x, y) => {
+            if (isDragging) {
+                const deltaMove = { x: x - prevMousePos.x, y: y - prevMousePos.y };
+                rotMesh.rotation.y += deltaMove.x * 0.01;
+                rotMesh.rotation.x += deltaMove.y * 0.01;
+                updateRotMatrix();
+                prevMousePos = { x, y };
+            }
+        };
+
+        rot.container.addEventListener('mousedown', (e) => startDrag(e.offsetX, e.offsetY));
+        rot.container.addEventListener('mouseup', endDrag);
+        rot.container.addEventListener('mouseleave', endDrag);
+        rot.container.addEventListener('mousemove', (e) => doDrag(e.offsetX, e.offsetY));
+
+        rot.container.addEventListener('touchstart', (e) => {
+            const rect = e.target.getBoundingClientRect();
+            startDrag(e.touches[0].clientX - rect.left, e.touches[0].clientY - rect.top);
+        }, { passive: false });
+        rot.container.addEventListener('touchend', endDrag);
+        rot.container.addEventListener('touchmove', (e) => {
+            if (isDragging) e.preventDefault();
+            const rect = e.target.getBoundingClientRect();
+            doDrag(e.touches[0].clientX - rect.left, e.touches[0].clientY - rect.top);
+        }, { passive: false });
+
+        // --- 3. TRANSLATION SECTION ---
+        const tra = initScene('canvas-translation');
+        const traGeo = new THREE.BoxGeometry(1.5, 1.5, 1.5);
+        // Box with edges
+        const traEdges = new THREE.EdgesGeometry(traGeo);
+        const traLine = new THREE.LineSegments(traEdges, new THREE.LineBasicMaterial({ color: 0x00F5FF, linewidth: 2 }));
+        const traMat = new THREE.MeshStandardMaterial({
+            color: 0x080808,
+            transparent: true,
+            opacity: 0.8
+        });
+        const traMesh = new THREE.Mesh(traGeo, traMat);
+        traMesh.add(traLine);
+        tra.scene.add(traMesh);
+
+        // Add reference grid
+        const gridHelper = new THREE.GridHelper(10, 10, 0x333333, 0x222222);
+        gridHelper.rotation.x = Math.PI / 2;
+        tra.scene.add(gridHelper);
+
+        const updateTraMatrix = () => {
+            traMesh.updateMatrix();
+            formatMatrix(traMesh.matrix.elements, 'tra-matrix');
+            document.getElementById('tra-readout').innerText = `TX: ${traMesh.position.x.toFixed(2)} | TY: ${traMesh.position.y.toFixed(2)} | TZ: ${traMesh.position.z.toFixed(2)}`;
+        };
+        updateTraMatrix();
+
+        window.translateObj = (axis, dir) => {
+            traMesh.position[axis] += dir * 0.5;
+            // clamp
+            traMesh.position[axis] = Math.max(-3, Math.min(3, traMesh.position[axis]));
+            updateTraMatrix();
+        };
+
+        // --- 4. SCALING SECTION ---
+        const sca = initScene('canvas-scaling');
+        const scaGeo = new THREE.TorusGeometry(1.2, 0.4, 16, 100);
+        const scaMat = new THREE.MeshStandardMaterial({
+            color: 0x111111,
+            wireframe: true,
+            emissive: 0xFFFFFF,
+            emissiveIntensity: 0.4
+        });
+        const scaMesh = new THREE.Mesh(scaGeo, scaMat);
+        sca.scene.add(scaMesh);
+
+        const updateScaMatrix = () => {
+            scaMesh.updateMatrix();
+            formatMatrix(scaMesh.matrix.elements, 'sca-matrix');
+        };
+        updateScaMatrix();
+
+        ['x', 'y', 'z'].forEach(axis => {
+            document.getElementById(`scale-${axis}`).addEventListener('input', (e) => {
+                const val = parseFloat(e.target.value);
+                scaMesh.scale[axis] = val;
+                document.getElementById(`s${axis}-val`).innerText = val.toFixed(1);
+                updateScaMatrix();
+            });
+        });
+
+        // --- RENDER LOOP ---
+        const animate = () => {
+            requestAnimationFrame(animate);
+
+            // Auto-rotate hero slowly
+            heroMesh.rotation.x += 0.002;
+            heroMesh.rotation.y += 0.003;
+
+            // Auto-rotate scaling mesh slowly to see 3D effect better
+            scaMesh.rotation.x += 0.005;
+            scaMesh.rotation.y += 0.005;
+
+            hero.renderer.render(hero.scene, hero.camera);
+            rot.renderer.render(rot.scene, rot.camera);
+            tra.renderer.render(tra.scene, tra.camera);
+            sca.renderer.render(sca.scene, sca.camera);
+        };
+        animate();
+
+        // --- RESIZE HANDLER ---
+        window.addEventListener('resize', () => {
+            [hero, rot, tra, sca].forEach(s => {
+                const width = s.container.clientWidth;
+                const height = s.container.clientHeight;
+                s.renderer.setSize(width, height);
+                s.camera.aspect = width / height;
+                s.camera.updateProjectionMatrix();
+            });
+        });
+
+        // Initialize display
+        updateRotMatrix();
+        updateTraMatrix();
+        updateScaMatrix();
+    </script>
+</body>
+
+</html>
